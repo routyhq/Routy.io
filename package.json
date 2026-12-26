@@ -30,6 +30,7 @@
     "bench:streaming": "tsx benchmarks/streaming-overhead.ts",
     "bench:session-overhead": "tsx --env-file-if-exists=.env benchmarks/session-overhead.ts",
     "bench:classifier": "tsx benchmarks/classifier-eval.ts",
+    "bench:catalogue-config": "tsx benchmarks/catalogue-config.ts",
     "bench:holdout": "tsx benchmarks/holdout.ts",
     "bench:show": "tsx benchmarks/show-session.ts",
     "audit:import": "tsx src/audit/import/cli.ts",
