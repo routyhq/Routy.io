@@ -124,7 +124,7 @@ Point an `A` record for `api.<domain>` at that address. The certificate becomes 
 
 **Cost:** about **$18 a month** ($0.025 an hour for up to 5 forwarding rules) plus $0.008 per GiB in each direction, at the rates on the [pricing page](https://cloud.google.com/load-balancing/pricing). Data is billed by region; confirm the Mumbai rate there. Until the domain is bought, the `run.app` URL works and costs nothing extra.
 
-After a streamed test request through the domain, check that answers longer than 30 seconds are not cut by a load balancer timeout.
+The load balancer does not cut long answers at its usual 30 seconds. For Cloud Run backends the timeout is [60 minutes and can't be changed](https://docs.cloud.google.com/load-balancing/docs/negs/serverless-neg-concepts), the same as the request timeout the deploy script sets.
 
 ## 6. Monitoring
 
