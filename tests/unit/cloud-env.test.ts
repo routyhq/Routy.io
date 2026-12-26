@@ -36,6 +36,7 @@ describe("ROUTY_MODE=cloud configuration (GW-0)", () => {
     expect(env.DATABASE_POOL_MAX).toBe(5);
     expect(env.DATABASE_ANALYTICS_POOL_MAX).toBe(1);
     expect(env.ROUTING_CONFIG_PATH).toBe(CLOUD_ROUTING_CONFIG_PATH);
+    expect(env.QUALITY_SCORES_PATH).toBe("config/quality-scores.cloud.json");
     expect(env.ROUTY_DASHBOARD_URL).toBe("https://app.example.test");
     expect(env.credentialKeys.versions()).toEqual([1]);
     expect(env.credentialKeys.get(1)).toEqual(Buffer.from(Array.from({ length: 32 }, (_, i) => i)));
@@ -135,6 +136,7 @@ describe("selfhosted mode is unchanged (ROUTY_MODE unset)", () => {
     expect(env.DATABASE_ANALYTICS_POOL_MAX).toBe(2);
     expect(env.DATABASE_SCHEMA).toBeUndefined();
     expect(env.ROUTING_CONFIG_PATH).toBe("config/routing.json");
+    expect(env.QUALITY_SCORES_PATH).toBe("config/quality-scores.json");
     expect(env.LOG_REQUEST_CONTENT).toBe(true);
     expect(env.credentialKeys.size).toBe(0);
     expect(env.ignoredInCloud).toEqual({ auth: [], providers: [] });

@@ -86,6 +86,7 @@ Options: `--tasks id,id` (subset, flagged in the report), `--runs N`,
 `--pause-ms` (between strategy blocks; defaults to the model-health cooldown),
 `--timeout-ms`, `--resume <dir>` and the `--infra-*` flags (see "Infrastructure errors"
 below), `--toolset edit|write-only` and `--on-truncation continue|end` (both below).
+`--temperature default` sends no temperature, for models that refuse `0`.
 `--artifacts all|failed|none` (default `all`) controls which sessions are saved for
 diagnosis (see below).
 
@@ -100,6 +101,42 @@ between strategy blocks applies only at concurrency 1. The value is recorded in
 concurrency: more load can change provider latency and error rates. In CI, set the
 workflow's `concurrency` input; 3 should fit a holdout in one 6-hour job (about 4 h, an
 estimate, not measured).
+
+### Scores for Routy Cloud
+
+In mode `auto`, the hosted gateway replaces a named model only when both models have measured quality
+(`routing.cloud.requireMeasuredQuality`). Until the catalogue's models have scores, it replaces nothing.
+The scores belong in `config/quality-scores.cloud.json`, which cloud mode reads by default.
+
+Cloud mode doesn't serve the `/v1/routing/*` endpoints that the benchmark needs. Run a self-hosted gateway on the
+catalogue's models instead. These runs call paid providers.
+
+1. Write the config files. The command prints the variables to set.
+
+   ```bash
+   pnpm bench:catalogue-config ./audit-out/catalogue-bench
+   ```
+
+2. Set the printed variables and your provider keys in the shell of the gateway and in the shell of the benchmark.
+3. Start the gateway with `pnpm start`.
+4. Try every model you want to measure on one task. A model that refuses `temperature: 0` reports an error here.
+
+   ```bash
+   MODELS=fixed:gpt-5.5,fixed:claude-opus-5-5,fixed:deepseek-ai/DeepSeek-V3.2
+   pnpm bench --split dev --strategies "$MODELS" --tasks <task id>
+   ```
+
+5. Measure all the models in one run. If any model refused the temperature, add `--temperature default` for all of
+   them, so they stay comparable.
+
+   ```bash
+   pnpm bench --split dev --strategies "$MODELS" --concurrency 3 --write-quality-scores
+   ```
+
+6. Read the report, then commit `config/quality-scores.cloud.json`. The next deploy uses it.
+
+A later run on the same dataset replaces all of that dataset's scores, also with `--merge`. So always name every model
+you want to keep.
 
 ### Infrastructure errors (`--infra-*`, `--resume`)
 

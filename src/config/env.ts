@@ -224,6 +224,8 @@ export type Env = z.infer<typeof envSchema>;
 export const DEFAULT_ROUTING_CONFIG_PATH = "config/routing.json";
 export const PRODUCTION_ROUTING_CONFIG_PATH = "config/routing.production.json";
 export const CLOUD_ROUTING_CONFIG_PATH = "config/routing.cloud.json";
+/** Benchmark scores of the catalogue's models. Missing until they are measured (docs/BENCHMARKING.md). */
+export const CLOUD_QUALITY_SCORES_PATH = "config/quality-scores.cloud.json";
 
 /**
  * Defaults that differ in cloud mode, applied only to variables the operator left unset
@@ -234,6 +236,7 @@ const CLOUD_DEFAULTS: Readonly<Record<string, string>> = {
   DATABASE_POOL_MAX: "5",
   DATABASE_ANALYTICS_POOL_MAX: "1",
   ROUTING_CONFIG_PATH: CLOUD_ROUTING_CONFIG_PATH,
+  QUALITY_SCORES_PATH: CLOUD_QUALITY_SCORES_PATH,
   SHUTDOWN_DRAIN_MS: "6000",
   SHUTDOWN_TIMEOUT_MS: "9500",
 };
