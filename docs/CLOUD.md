@@ -11,10 +11,17 @@ Cloud Run facts were checked against Google's documentation on 2026-12-17; the p
 ```bash
 export PROJECT_ID=<your project>  REGION=asia-south1
 gcloud config set project "$PROJECT_ID"
-gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com compute.googleapis.com
 gcloud artifacts repositories create routy --repository-format=docker --location="$REGION"
 gcloud iam service-accounts create routy-gateway --display-name="Routy gateway"
+
+# Cloud Build runs as the Compute Engine default service account. Let it build and push images.
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+gcloud projects add-iam-policy-binding "$PROJECT_ID" --role=roles/cloudbuild.builds.builder \
+  --member="serviceAccount:${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 ```
+
+Without the last command, the first deploy can fail with a permission error. New projects [build with the Compute Engine default service account](https://docs.cloud.google.com/build/docs/cloud-build-service-account-updates), and in many organizations that account [gets no roles automatically](https://docs.cloud.google.com/iam/docs/troubleshoot-org-policies). The gateway doesn't run as this account. It runs as `routy-gateway`, which can only read its secrets (step 3).
 
 ## 2. Prepare the database (once)
 
@@ -99,7 +106,6 @@ The exception is when Google has to stop an instance that is still busy, which i
 Cloud Run's own domain mapping is **not available in asia-south1**, and Google doesn't recommend it for production anywhere ([regions and status](https://docs.cloud.google.com/run/docs/mapping-custom-domains)). Use a global external Application Load Balancer:
 
 ```bash
-gcloud services enable compute.googleapis.com
 gcloud compute addresses create routy-api-ip --global
 gcloud compute network-endpoint-groups create routy-gateway-neg --region="$REGION" \
   --network-endpoint-type=serverless --cloud-run-service=routy-gateway
