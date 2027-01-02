@@ -140,7 +140,14 @@ A **routing engine** sits on top of the gateway. It does not change explicit-mod
 
 ## Quick start
 
-With Docker (Routy and PostgreSQL, nothing else to install):
+With Docker (Routy and PostgreSQL, nothing else to install), one command creates `.env`, generates
+your Routy key, asks for an NVIDIA key if no provider is set, starts everything and sends a test request:
+
+```bash
+./setup.sh                    # or ./setup.sh ../my-app to also connect OpenCode in that project
+```
+
+Or by hand:
 
 ```bash
 cp .env.example .env          # set ROUTY_API_KEY and NVIDIA_NIM_API_KEY
