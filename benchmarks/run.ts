@@ -45,6 +45,8 @@
  *   --on-truncation continue|end   v2 agent replies cut off at max_tokens without tool calls: ask the agent
  *                                  to continue (default) or end the session (strict; reproduces the
  *                                  committed 2026-12-07 holdout)
+ *   --temperature 0|default        sent with every request (default 0). default = send none, for models that refuse
+ *                                  the parameter; the report records which was used
  *   --artifacts all|failed|none    save each session's transcript and final workspace under <dir>/sessions/
  *                                  (gitignored; default all). failed = every session that did not pass.
  *   --allow-dirty                  allow a holdout run with uncommitted config/source changes
@@ -80,7 +82,6 @@ import { benchArgv } from "./lib/cli-args.js";
 import { BENCH_ROOT, loadManifest, loadTasks, type BenchTask } from "./lib/tasks.js";
 
 const REPO = resolve(BENCH_ROOT, "..");
-const TEMPERATURE = 0;
 
 // Unknown flags and stray arguments are errors (parseArgs strict mode): a mistyped or
 // unread flag must stop the run, not fall back to defaults.
@@ -117,6 +118,7 @@ const { values: args } = parseArgs({
     // continue (default) | end (the committed 2026-12-07 v2 holdout's rule): see AgentOptions.onTruncation.
     "on-truncation": { type: "string", default: DEFAULT_TRUNCATION_POLICY },
     artifacts: { type: "string", default: "all" },
+    temperature: { type: "string", default: "0" },
     // v2 agent tool set: edit (default) | write-only (the committed results' tool set). See lib/agent.ts.
     toolset: { type: "string" },
   },
@@ -161,6 +163,10 @@ const agentSystem = V2 ? v2Toolset(toolset).system : AGENT_SYSTEM_PROMPT;
 
 const onTruncation = args["on-truncation"] as TruncationPolicy;
 if (!["end", "continue"].includes(onTruncation)) throw new Error("--on-truncation must be end or continue");
+if (!["0", "default"].includes(args.temperature)) throw new Error("--temperature must be 0 or default");
+/** null = not sent: the model's own default. */
+const temperature = args.temperature === "default" ? null : 0;
+const sampling = temperature === null ? {} : { temperature };
 const artifactsMode = args.artifacts as ArtifactsMode;
 if (!["all", "failed", "none"].includes(artifactsMode)) throw new Error("--artifacts must be all, failed or none");
 
@@ -444,7 +450,7 @@ async function main() {
     servableModels: servable.map((m) => ({ id: m.id, providerModelId: providerModelId(m.id), pricing: m.routy?.pricing ? "known" : "unknown" })),
     strategies,
     skipped,
-    temperature: TEMPERATURE,
+    temperature,
     baseUrl,
     node: process.version,
     notes,
@@ -496,13 +502,13 @@ function firstMessages(t: BenchTask) {
 }
 
 function requestBase(strategy: string): Record<string, unknown> {
-  if (strategy.startsWith("fixed:")) return { model: strategy.slice(6), temperature: TEMPERATURE };
+  if (strategy.startsWith("fixed:")) return { model: strategy.slice(6), ...sampling };
   if (strategy.startsWith("session:")) {
     const [aff, strat] = strategy.slice(8).split("/");
-    return { model: "auto", temperature: TEMPERATURE, routing: { strategy: strat, session_affinity: aff } };
+    return { model: "auto", ...sampling, routing: { strategy: strat, session_affinity: aff } };
   }
   // v2: request-level baseline even though the run carries a session id.
-  return { model: "auto", temperature: TEMPERATURE, routing: { strategy: strategy.slice(5), ...(V2 ? { session_affinity: "disabled" } : {}) } };
+  return { model: "auto", ...sampling, routing: { strategy: strategy.slice(5), ...(V2 ? { session_affinity: "disabled" } : {}) } };
 }
 
 function costOf(model: string | null, inTok: number | null, outTok: number | null, pricing: Map<string, { input_per_million_tokens: number; output_per_million_tokens: number } | null>) {

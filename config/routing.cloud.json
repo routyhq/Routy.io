@@ -1,0 +1,58 @@
+{
+  "$comment": "Routy Cloud routing config (ROUTY_MODE=cloud, the default ROUTING_CONFIG_PATH there). Clients cannot override strategy, constraints, shadow, session affinity or fallback models: each environment's mode and strategy come from the control schema. Per-model routing knobs come from the model catalogue, not a models map, and there is no safe default model: \"auto\" in a passthrough environment is rejected instead. Shadow evaluates every request (sample rate 1.0). session.retentionDays is only an upper bound: ended sessions are deleted by plan (7, 90 or 365 days).",
+  "enabled": true,
+  "autoModelIds": [
+    "auto",
+    "routy/auto"
+  ],
+  "defaultStrategy": "balanced",
+  "explicitModelMode": "shadow",
+  "shadowSampleRate": 1.0,
+  "routingTimeoutMs": 250,
+  "fallback": {
+    "enabled": true,
+    "maxAttempts": 1
+  },
+  "policy": {
+    "allowClientStrategy": false,
+    "allowedStrategies": [
+      "balanced",
+      "cheapest",
+      "quality_first"
+    ],
+    "allowClientConstraints": false,
+    "allowClientShadow": false,
+    "hardLimits": {
+      "excludedProviderIds": [],
+      "excludedModelIds": []
+    },
+    "allowClientAffinity": false,
+    "allowClientFallbackModels": false
+  },
+  "cloud": {
+    "maxQualityDrop": 0.0,
+    "requireMeasuredQuality": true
+  },
+  "quality": {
+    "tierScores": {
+      "small": 0.55,
+      "medium": 0.65,
+      "large": 0.75
+    },
+    "minSamples": 3,
+    "priorStrength": 2
+  },
+  "stats": {
+    "windowHours": 168,
+    "refreshMs": 60000,
+    "minSamples": 5
+  },
+  "session": {
+    "retentionDays": 365
+  },
+  "health": {
+    "cooldownMs": 30000
+  },
+  "defaultFallbackLatencyMs": 8000,
+  "models": {}
+}

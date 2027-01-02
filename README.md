@@ -2,8 +2,46 @@
 
 **Routy shows where your LLM spend goes and which requests a cheaper model can handle at the
 same quality, measured on your own traffic. It then routes those requests for you.**
-It runs in your environment, with your provider keys, and stores no prompt or completion text
-([what Routy stores](docs/DATA_HANDLING.md)).
+Use it hosted (Routy Cloud) or run it in your own environment. Either way it calls providers with
+your own keys and stores no prompt or completion text ([what Routy stores](docs/DATA_HANDLING.md)).
+
+## Routy Cloud
+
+The hosted gateway. Sign up on the Routy dashboard, save your provider keys there, create a Routy key,
+and change two environment variables. No code change, no SDK to install:
+
+```bash
+# OpenAI SDKs
+OPENAI_BASE_URL=https://<Routy API origin>/v1
+OPENAI_API_KEY=rty_prod_…
+
+# Anthropic SDKs (no /v1: the SDK adds it)
+ANTHROPIC_BASE_URL=https://<Routy API origin>
+ANTHROPIC_API_KEY=rty_prod_…
+```
+
+The dashboard shows both values for your project.
+
+- **Nothing changes at first.** A new environment runs in shadow mode: every request is served by the
+  model it names, and Routy records which cheaper model it would have picked and what that would save.
+- **Routing mode (Pro, Enterprise):** switch an environment to Routing in the dashboard and a request
+  that names a model may be served by a cheaper model of yours instead, but only if that model runs on
+  one of your saved keys, supports everything the request uses, has measured quality at least as high
+  as the named model's, and costs less. Otherwise, or if it fails before its answer starts, the model
+  you named answers. `x-routy-model` says which one did; send `"routing": {"mode": "fixed"}` to keep a
+  request on its model ([details](docs/API.md#routy-cloud)).
+- **Any model your provider serves works**, listed by Routy or not. Embeddings, files, audio and every
+  other `/v1/*` call are passed through.
+- **Over your daily limit requests keep working**; they just aren't analysed. Only at ten times the
+  limit are they refused.
+- **Spend by feature:** send `x-routy-tag: <feature>` with a request.
+
+How it differs from the self-hosted API (base URLs, headers, errors, model names):
+[docs/API.md](docs/API.md#routy-cloud). What is stored, where and for how long:
+[docs/DATA_HANDLING.md](docs/DATA_HANDLING.md#routy-cloud-hosted).
+
+Everything below is about running Routy yourself, which stays fully supported: the hosted gateway is
+this same code in another mode, and self-hosting is the default.
 
 ## Routy LLM Spend Audit: how it works (Measure → Route)
 
@@ -41,7 +79,7 @@ cost) for every request. It ships:
 - upstreams: any OpenAI-compatible API, plus the native Anthropic Messages API (`"kind": "anthropic"`
   in the providers file; cache reads and writes are recorded with Anthropic's own token counts)
 - tool / function calling passthrough (Routy never executes tools)
-- provider abstraction with two adapters: generic **OpenAI-compatible** and **NVIDIA NIM**
+- provider abstraction with three adapters: generic **OpenAI-compatible**, **NVIDIA NIM** and native **Anthropic**
 - model registry with public ids, aliases, capabilities, enable/disable, pricing metadata
 - API-key authentication, strict request validation, normalized errors with request ids
 - request telemetry persisted to PostgreSQL, cost estimation, passive provider health
@@ -80,7 +118,9 @@ A **routing engine** sits on top of the gateway. It does not change explicit-mod
 - [docs/DATA_HANDLING.md](docs/DATA_HANDLING.md): what Routy stores, for how long, and where your data goes
 - [docs/AUDIT.md](docs/AUDIT.md): running the LLM spend audit, step by step
 - [docs/INSTALL.md](docs/INSTALL.md): installing Routy on a server (secrets, providers, TLS, spend cap, rollback, upgrades, rotating passwords)
-- [docs/API.md](docs/API.md): the HTTP API
+- [docs/API.md](docs/API.md): the HTTP API, self-hosted and Routy Cloud
+- [docs/CLOUD.md](docs/CLOUD.md): for Routy's operators: setting up, deploying and operating the hosted gateway
+- [docs/CLOUD_CONTRACT.md](docs/CLOUD_CONTRACT.md): the contract between the hosted gateway and its dashboard
 - [docs/OPENCODE.md](docs/OPENCODE.md): OpenCode integration
 - [docs/BETA_TESTING.md](docs/BETA_TESTING.md): quick-start and feedback template for beta testers
 - [docs/ROUTING_ARCHITECTURE.md](docs/ROUTING_ARCHITECTURE.md): how routing works
@@ -100,7 +140,14 @@ A **routing engine** sits on top of the gateway. It does not change explicit-mod
 
 ## Quick start
 
-With Docker (Routy and PostgreSQL, nothing else to install):
+With Docker (Routy and PostgreSQL, nothing else to install), one command creates `.env`, generates
+your Routy key, asks for an NVIDIA key if no provider is set, starts everything and sends a test request:
+
+```bash
+./setup.sh                    # or ./setup.sh ../my-app to also connect OpenCode in that project
+```
+
+Or by hand:
 
 ```bash
 cp .env.example .env          # set ROUTY_API_KEY and NVIDIA_NIM_API_KEY
@@ -211,7 +258,8 @@ All options are documented in [.env.example](.env.example). The important ones:
 }
 ```
 
-- `providerId` is `nvidia-nim` or `openai` (the generic OpenAI-compatible adapter).
+- `providerId` is `nvidia-nim`, `openai` (the generic OpenAI-compatible adapter), or the `id` of an
+  upstream in `PROVIDERS_CONFIG_PATH`.
 - Clients only ever see the public `id` / aliases; upstream ids are never required.
 - `pricing` is `null` when the price is unknown, and then no cost is estimated. To
   enable cost estimates add
@@ -259,7 +307,7 @@ Two models that were overloaded or timed out are registered with `enabled: false
 
 ## Telemetry
 
-Every authenticated request to `/v1/chat/completions` produces one row in
+Every authenticated inference request (`/v1/chat/completions`, `/v1/responses`, `/v1/messages`) produces one row in
 `inference_requests`. Each row holds: requested and resolved model, provider, streaming
 flag, status, HTTP and upstream status, error code, finish reason, tool-call count,
 retries, client disconnects, whether the request carried tools, input/output/total/reasoning/cached tokens, usage source,
@@ -343,6 +391,7 @@ src/
   core/routing/   routing engine: features, classifier, complexity, candidates, estimators,
                   strategies, decision builder, predictor interface, fallback, RoutingService
   analytics/      routing analytics queries
+  cloud/          Routy Cloud (ROUTY_MODE=cloud): tenants, their keys and credentials, limits, retention
   core/streaming/ upstream SSE parser, downstream SSE writer
   observability/  logger, telemetry sinks
   pricing/        cost estimator
@@ -352,5 +401,5 @@ scripts/ (migrate, db setup, smoke test), benchmarks/ (dataset, runner, results)
 ```
 
 The normalized types in `core/inference/inference.types.ts` are independent of any
-provider SDK and of the OpenAI wire format. That leaves room to add Anthropic Messages or
-OpenAI Responses endpoints later as further API adapters over the same `InferenceService`.
+provider SDK and of the OpenAI wire format. The Chat Completions, Responses and Anthropic Messages
+endpoints are API adapters over the same `InferenceService`.

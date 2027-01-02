@@ -330,7 +330,8 @@ export interface ReportMeta {
   servableModels: { id: string; providerModelId: string | null; pricing: string }[];
   strategies: string[];
   skipped: { strategy: string; reason: string }[];
-  temperature: number;
+  /** null: not sent, so each model used its own default. */
+  temperature: number | null;
   baseUrl: string;
   node: string;
   notes: string[];
@@ -351,7 +352,7 @@ export function renderReport(meta: ReportMeta, records: RunRecord[], summaries: 
   const tasks = [...new Map(records.map((r) => [r.taskId, r])).values()].sort((a, b) => a.taskId.localeCompare(b.taskId));
   L.push(`# Routy routing benchmark: ${meta.datasetVersion} / ${meta.split}`);
   L.push("");
-  L.push(`- Run: ${meta.startedAt} → ${meta.finishedAt}, ${meta.runs} run(s) per task, temperature ${meta.temperature}`);
+  L.push(`- Run: ${meta.startedAt} → ${meta.finishedAt}, ${meta.runs} run(s) per task, temperature ${meta.temperature ?? "not sent (model default)"}`);
   if (meta.holdout?.warning) L.push(`- **${meta.holdout.warning}**`);
   else if (meta.holdout) L.push(`- Holdout: the ${meta.holdout.version} holdout was ${meta.holdout.status} when this run started${meta.holdout.status === "sealed" ? "; this run burns it" : ""}.`);
   if (meta.toolset)
